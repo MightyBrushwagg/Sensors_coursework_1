@@ -1,0 +1,1 @@
+python3 camera_calib.py track --mode fast --ids 9 --record --gray --log swing.csv --show-every 12
