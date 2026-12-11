@@ -1,0 +1,24 @@
+%YAML:1.0
+---
+image_width: 2028
+image_height: 1520
+camera_matrix: !!opencv-matrix
+   rows: 3
+   cols: 3
+   dt: d
+   data: [ 1.9936901428893107e+03, 0., 9.6013025783325213e+02, 0.,
+       1.9997376742548067e+03, 7.9039043783425916e+02, 0., 0., 1. ]
+distortion_coefficients: !!opencv-matrix
+   rows: 1
+   cols: 5
+   dt: d
+   data: [ -4.9939665245824616e-01, 3.3094414996350963e-01,
+       -1.5645756292218566e-03, 7.9584078042993218e-04,
+       -1.6987958451686094e-01 ]
+rms_reprojection_error: 4.1969007814052484e-01
+board_type: chessboard
+board_cols: 7
+board_rows: 4
+square_size_mm: 34.
+num_views: 37
+calibrated: "2026-11-26 12:13:27"
