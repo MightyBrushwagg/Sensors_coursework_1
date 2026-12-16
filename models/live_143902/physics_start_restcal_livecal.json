@@ -1,0 +1,60 @@
+{
+ "model": "start angle zeroed to true rest; v = sqrt(a*tan(theta) + b)",
+ "feature": "start",
+ "axis": [
+  0.04811068462818158,
+  0.0514838934836236,
+  0.997514296006014
+ ],
+ "a": 96.31493346222368,
+ "b": 9.143978962963358,
+ "window_s": 0.5,
+ "meta": {
+  "train_runs": [
+   "run_20261210_124712",
+   "run_20261211_114854",
+   "run_20261211_115022"
+  ],
+  "fit_range_mps": [
+   2.0,
+   10.0
+  ],
+  "window_scores_loo_mse_2to10": {
+   "0.1": 0.22654272662411787,
+   "0.25": 0.21971968544932516,
+   "0.5": 0.2194635522492534,
+   "1.0": 0.2550705104351994,
+   "2.0": 0.40095482297845697
+  },
+  "rest_video": "camera/videos/track_20261215_151214.avi",
+  "rest_seconds": 2.0,
+  "tag1_causal_smoothing_s": 1.0,
+  "train_fit_2to10": {
+   "n": 1084,
+   "mse": 0.36387528010719916,
+   "rmse": 0.6032207556999337,
+   "mae": 0.3986438893895161,
+   "bias": -0.05952886509857285,
+   "max_abs": 2.733925,
+   "r2": 0.9280727897763609,
+   "within_0.5": 0.7453874538745388,
+   "within_1.0": 0.9428044280442804,
+   "mape_pct": 10.004795378441944
+  },
+  "zero_corrections_deg": {
+   "R2": -1.0609564391092707,
+   "R3": 1.469306196382072,
+   "R1": 3.5381983127585013
+  },
+  "calibrated_on": "live run 2026-12-16 14:39 holds (realtime/videos/live_20261216_143902.avi, run_out.csv)",
+  "use_with": "realtime/wind_live.py --no-zero --model <this file> (angle = tag9 vs tag1 - ref_true_deg, same as the live run)",
+  "loho_rmse_2to10": 0.34439826264060175,
+  "base_model": "models/best_rest_calib/final/physics_start_restcal.json"
+ },
+ "ref_axis": [
+  0.08686074436011622,
+  0.06167793780334484,
+  0.9943093296743893
+ ],
+ "ref_true_deg": -7.379175094009199
+}

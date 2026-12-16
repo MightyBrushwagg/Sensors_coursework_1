@@ -28,6 +28,30 @@ sys.path.insert(0, os.path.join(ROOT, "camera"))
 import camera_calib as cc  # noqa: E402
 
 TAG_IDS = (1, 9)
+# OpenCV's AVI reader stops early on very large (>~1 GB, OpenDML) recordings
+# (live_20261216_143902.avi: 7557 of 19489 frames). --ffmpeg decodes through an
+# ffmpeg pipe instead (near-identical frames: mean |pixel diff| 0.04 vs OpenCV).
+FFMPEG = "--ffmpeg" in sys.argv
+
+
+class FFmpegGray:
+    """cv2.VideoCapture-like reader returning greyscale frames via ffmpeg."""
+
+    def __init__(self, path, size):
+        import subprocess
+        self.w, self.h = size
+        self.p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", path, "-f", "rawvideo",
+                                   "-pix_fmt", "gray", "-"], stdout=subprocess.PIPE)
+
+    def read(self):
+        buf = self.p.stdout.read(self.w * self.h)
+        if len(buf) < self.w * self.h:
+            return False, None
+        return True, np.frombuffer(buf, np.uint8).reshape(self.h, self.w)
+
+    def release(self):
+        self.p.stdout.close()
+        self.p.wait()
 OUT_DIR = os.path.join(HERE, "angles")
 
 
@@ -48,7 +72,7 @@ def process_video(video, out_path, run=None):
     clahe = cv2.createCLAHE(3.0, (8, 8))
     obj = cc.tag_object_points(28.5)  # size only scales translation, not rotation
 
-    cap = cv2.VideoCapture(video)
+    cap = FFmpegGray(video, tuple(info["size"])) if FFMPEG else cv2.VideoCapture(video)
     prev_R = {}
     n = 0
     stats = {i: 0 for i in TAG_IDS}
@@ -102,7 +126,7 @@ def solve(corners, obj, K, dist, prev_R):
 
 if __name__ == "__main__":
     os.makedirs(OUT_DIR, exist_ok=True)
-    runs = sys.argv[1:] or sorted(glob.glob(os.path.join(ROOT, "logs", "runs", "run_*")))
+    runs = [a for a in sys.argv[1:] if not a.startswith("--")] or sorted(glob.glob(os.path.join(ROOT, "logs", "runs", "run_*")))
     with Pool(min(3, len(runs))) as p:
         msgs = p.map(process, runs)
     with open(os.path.join(OUT_DIR, "detection_summary.txt"), "w") as fh:
