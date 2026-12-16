@@ -774,6 +774,9 @@ class TagDetector:
             and not hasattr(A, "DetectorParameters_create") else A.DetectorParameters_create()
         params.cornerRefinementMethod = A.CORNER_REFINE_SUBPIX
         params.cornerRefinementWinSize = 3
+        # Default 7 is too strict for low-contrast images (e.g. through the
+        # tunnel wall): tag edges weren't thresholded and tags were missed.
+        params.adaptiveThreshConstant = 2
         self.params = params
         self.detector = A.ArucoDetector(self.dictionary, params) if hasattr(A, "ArucoDetector") else None
 

@@ -1,0 +1,44 @@
+{
+ "R2_start": {
+  "run_rest_ref_deg": -8.44013153311847,
+  "run_rest_sd_deg": 0.014000595254640766,
+  "ref_true_deg": -9.278612928225302,
+  "delta_deg": 0.8384813951068324,
+  "applied": false
+ },
+ "R3_start": {
+  "run_rest_ref_deg": -5.909868897627127,
+  "run_rest_sd_deg": 0.013447679818327363,
+  "ref_true_deg": -9.278612928225302,
+  "delta_deg": 3.368744030598175,
+  "applied": false
+ },
+ "R1_start": {
+  "run_rest_ref_deg": -3.8409767812506974,
+  "run_rest_sd_deg": 3.173878606782829,
+  "ref_true_deg": -9.278612928225302,
+  "delta_deg": 5.437636146974604,
+  "applied": false
+ },
+ "R2_ref0": {
+  "run_rest_ref_deg": -8.4167318809724,
+  "run_rest_sd_deg": 0.013141313485779528,
+  "ref_true_deg": -9.109696130588707,
+  "delta_deg": 0.692964249616308,
+  "applied": true
+ },
+ "R3_ref0": {
+  "run_rest_ref_deg": -5.900989696642632,
+  "run_rest_sd_deg": 0.012900995979442697,
+  "ref_true_deg": -9.109696130588707,
+  "delta_deg": 3.208706433946076,
+  "applied": true
+ },
+ "R1_ref0": {
+  "run_rest_ref_deg": -3.8234215565928378,
+  "run_rest_sd_deg": 3.1694237601374304,
+  "ref_true_deg": -9.109696130588707,
+  "delta_deg": 5.28627457399587,
+  "applied": true
+ }
+}

@@ -1,0 +1,50 @@
+Oscillation-frequency feasibility check ('start' angle, 2.1 s Hann windows,
+120 Hz, only windows with steady VDAS speed, spread <= 0.6 m/s)
+
+R1 (run_20261210_124712), 21 windows
+   4-5  m/s n=  1  peak  1.41 Hz  centroid  2.79 Hz  peak>5Hz   5.6 Hz  angle sd 0.91 deg
+   5-6  m/s n=  2  peak  0.94 Hz  centroid  6.65 Hz  peak>5Hz   9.6 Hz  angle sd 0.38 deg
+   6-7  m/s n=  2  peak  1.41 Hz  centroid  3.73 Hz  peak>5Hz   9.8 Hz  angle sd 1.14 deg
+   7-8  m/s n=  5  peak  1.41 Hz  centroid  9.48 Hz  peak>5Hz   7.5 Hz  angle sd 0.46 deg
+   8-9  m/s n=  4  peak  0.94 Hz  centroid  5.80 Hz  peak>5Hz   6.8 Hz  angle sd 0.28 deg
+   9-10 m/s n=  5  peak  1.88 Hz  centroid 14.64 Hz  peak>5Hz   8.4 Hz  angle sd 0.19 deg
+  10-11 m/s n=  2  peak  9.14 Hz  centroid 21.48 Hz  peak>5Hz  16.2 Hz  angle sd 0.19 deg
+  corr with speed: peak +0.52  centroid +0.76  peak>5Hz +0.35  sd -0.42
+
+R2 (run_20261211_114854), 35 windows
+   2-3  m/s n=  1  peak  0.94 Hz  centroid  1.57 Hz  peak>5Hz   5.2 Hz  angle sd 1.81 deg
+   4-5  m/s n=  2  peak  1.17 Hz  centroid  6.17 Hz  peak>5Hz   5.9 Hz  angle sd 0.58 deg
+   6-7  m/s n=  7  peak  0.94 Hz  centroid  4.90 Hz  peak>5Hz   6.1 Hz  angle sd 0.30 deg
+   7-8  m/s n=  6  peak  1.17 Hz  centroid  3.02 Hz  peak>5Hz   8.2 Hz  angle sd 0.34 deg
+   8-9  m/s n=  4  peak  1.41 Hz  centroid  3.20 Hz  peak>5Hz   5.6 Hz  angle sd 0.43 deg
+   9-10 m/s n= 11  peak  0.94 Hz  centroid  6.17 Hz  peak>5Hz  14.1 Hz  angle sd 0.04 deg
+  10-11 m/s n=  4  peak  7.97 Hz  centroid 13.59 Hz  peak>5Hz  12.7 Hz  angle sd 0.13 deg
+  corr with speed: peak +0.31  centroid +0.17  peak>5Hz +0.38  sd -0.61
+
+R3 (run_20261211_115022), 60 windows
+   1-2  m/s n=  3  peak  0.94 Hz  centroid 11.73 Hz  peak>5Hz   8.0 Hz  angle sd 0.11 deg
+   2-3  m/s n=  3  peak  0.94 Hz  centroid  6.24 Hz  peak>5Hz   5.6 Hz  angle sd 0.02 deg
+   3-4  m/s n=  3  peak  0.94 Hz  centroid  6.30 Hz  peak>5Hz   6.6 Hz  angle sd 0.82 deg
+   4-5  m/s n= 12  peak  0.94 Hz  centroid  6.91 Hz  peak>5Hz   6.1 Hz  angle sd 0.94 deg
+   5-6  m/s n= 12  peak  0.94 Hz  centroid  6.96 Hz  peak>5Hz   5.6 Hz  angle sd 0.75 deg
+   6-7  m/s n=  7  peak  0.94 Hz  centroid  9.17 Hz  peak>5Hz   5.6 Hz  angle sd 1.05 deg
+   7-8  m/s n=  3  peak  1.41 Hz  centroid  5.94 Hz  peak>5Hz   6.1 Hz  angle sd 0.88 deg
+   8-9  m/s n=  2  peak  1.88 Hz  centroid  5.25 Hz  peak>5Hz   6.1 Hz  angle sd 0.56 deg
+   9-10 m/s n= 12  peak  0.94 Hz  centroid  4.68 Hz  peak>5Hz  12.0 Hz  angle sd 0.11 deg
+  10-11 m/s n=  3  peak  0.94 Hz  centroid  7.34 Hz  peak>5Hz   7.0 Hz  angle sd 0.16 deg
+  corr with speed: peak -0.03  centroid -0.32  peak>5Hz +0.45  sd -0.21
+
+Conclusion: the dominant oscillation is the pendulum's natural mode (~1 Hz,
+resolution 0.47 Hz) at every speed; no frequency tracks speed consistently
+across runs (correlations weak and change sign). Not used as a feature;
+the ~1 Hz natural frequency sets the Kalman model's search range.
+
+test R1 start filter {'f0_hz': 1.0, 'zeta': 0.3, 'q_e': 10.0, 'q_w': 10000.0}: 2-10 MSE 0.312
+test R1 ref0  filter {'f0_hz': 1.0, 'zeta': 0.3, 'q_e': 10.0, 'q_w': 10000.0}: 2-10 MSE 0.308
+test R1 avg  : 2-10 MSE 0.244
+test R2 start filter {'f0_hz': 1.3, 'zeta': 0.1, 'q_e': 1.0, 'q_w': 100.0}: 2-10 MSE 0.432
+test R2 ref0  filter {'f0_hz': 1.3, 'zeta': 0.1, 'q_e': 1.0, 'q_w': 100.0}: 2-10 MSE 0.261
+test R2 avg  : 2-10 MSE 0.338
+test R3 start filter {'f0_hz': 1.3, 'zeta': 0.1, 'q_e': 1.0, 'q_w': 100.0}: 2-10 MSE 0.301
+test R3 ref0  filter {'f0_hz': 1.3, 'zeta': 0.1, 'q_e': 1.0, 'q_w': 100.0}: 2-10 MSE 0.455
+test R3 avg  : 2-10 MSE 0.352

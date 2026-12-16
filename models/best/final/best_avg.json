@@ -1,0 +1,29 @@
+{
+ "model": "avg of physics 'start' and 'ref0' curves",
+ "formula": "v = sqrt(max(a*tan(theta) + b, 0)), theta in deg -> radians",
+ "train_runs": [
+  "run_20261210_124712",
+  "run_20261211_114854",
+  "run_20261211_115022"
+ ],
+ "fit_range_mps": [
+  2.0,
+  10.0
+ ],
+ "members": {
+  "start": {
+   "file": "physics_start.json",
+   "a": 113.34021029440785,
+   "b": 0.5388134672589507,
+   "window_s": 0.5,
+   "train_fit_mse_2to10": 0.3838328126620596
+  },
+  "ref0": {
+   "file": "physics_ref0.json",
+   "a": 106.58543071568464,
+   "b": 1.23192157177095,
+   "window_s": 0.5,
+   "train_fit_mse_2to10": 0.35298812124201495
+  }
+ }
+}

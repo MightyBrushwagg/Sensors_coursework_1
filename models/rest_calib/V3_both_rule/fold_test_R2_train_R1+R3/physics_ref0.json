@@ -1,0 +1,32 @@
+{
+ "model": "v = sqrt(a*tan(theta) + b)",
+ "feature": "ref0",
+ "axis": [
+  0.09947861612094251,
+  0.05929545403511317,
+  0.9932713899360192
+ ],
+ "a": 97.05831567621965,
+ "b": 4.272104556750433,
+ "window_s": 2.0,
+ "meta": {
+  "train_runs": [
+   "run_20261210_124712",
+   "run_20261211_115022"
+  ],
+  "fit_range_mps": [
+   2.0,
+   10.0
+  ],
+  "window_scores_inner_cv_mse_2to10": {
+   "0.1": 1.3312283693037736,
+   "0.25": 1.3248502155249096,
+   "0.5": 1.316857345247775,
+   "1.0": 1.3038915108225435,
+   "2.0": 1.2330762071226617
+  },
+  "rest_seconds": 2.0,
+  "tag1_causal_smoothing_s": 1.0,
+  "note": "call set_rest() with tunnel-off frames (R9, and R1 for ref0) before use"
+ }
+}

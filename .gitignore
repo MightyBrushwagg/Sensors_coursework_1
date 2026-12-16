@@ -1,0 +1,4 @@
+*.avi
+__pycache__/
+*.pyc
+COMP0219_Tutorials/
