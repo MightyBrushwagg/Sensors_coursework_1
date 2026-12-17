@@ -1,0 +1,9 @@
+{
+ "formula": "u = sqrt(c0^2 + (|dv/dtheta|*s_zero)^2 + (k*|dv/dtheta|*sd_theta)^2); dv/dtheta in m/s per deg from v = sqrt(a tan(theta)+b); sd_theta = std of frame angles in the model window",
+ "c0": 0.30000000000000004,
+ "s_zero": 1.8,
+ "k": 0.0,
+ "lost_tag_growth_mps_per_s": 2.0,
+ "max_mps": 5.0,
+ "fit_on": "R1, R2, R3 (leave-one-run-out V2 models) + live run 16 Dec 14:39 after onset, VDAS 2-10 m/s, equal weight per data set"
+}

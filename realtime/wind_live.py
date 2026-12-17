@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """Live wind speed from the AprilTag pendulum, sent to the Wind Tunnel Logger at 200 Hz.
 
-Pipeline (same maths as training, models/extract_angles.py + models/best_rest_calib):
+Pipeline (same maths as training, models/extract_angles.py + models/best/final):
   camera (fast mode, 1332x990 @ 120 fps) -> detect tag 9 (pendulum) and tag 1 (fixed plate)
-  -> pose (IPPE_SQUARE, calibrated K) -> WindPhysicsRestCal: 'start' angle zeroed to true rest,
+  -> pose (IPPE_SQUARE, calibrated K) -> 'start' angle zeroed on this session's own rest
+  (models/best/final/physics_start.json; --no-zero: best_rest_calib, see below),
   v = sqrt(a*tan(theta) + b), causal 0.5 s mean -> "speed,uncertainty\n" on /dev/ttyAMA0, 200 lines/s.
+  The uncertainty is computed per reading (models/uncertainty/uncertainty_params.json): it is
+  larger at low speed (where an angle-zero error matters most) and grows while tag 9 is lost.
 
 Start it with the TUNNEL OFF and the pendulum still (tap it, let it settle): the first
 --rest-s seconds with both tags visible zero the angle. Until then it sends 0.000.
 After the zero only tag 9 is needed.
 
 --no-zero skips that start-up zero: the angle is then tag 9 relative to tag 1 minus the
-true rest angle from the rest video (ref_true_deg in the model JSON), fed to the same curve.
-Tag 1 must then stay visible (it is held through short misses and smoothed over 1 s).
+rest angle of the 15 Dec zero video (ref_true_deg), fed to the best_rest_calib curve. The
+rest angle changes between sessions (-9.5 to -3.7 deg seen), so this mode can be off by
+~1 m/s; prefer the start-up zero. Tag 1 must then stay visible (held through short
+misses and smoothed over 1 s).
 
 Usage (Pi, comp0219 env):
   python3 realtime/wind_live.py                      # live camera -> serial
@@ -28,6 +33,7 @@ Stop with Ctrl+C.
 import argparse
 import collections
 import csv
+import json
 import os
 import sys
 import threading
@@ -42,9 +48,14 @@ sys.path.insert(0, os.path.join(ROOT, "camera"))
 sys.path.insert(0, os.path.join(ROOT, "models"))
 import camera_calib as cc                       # noqa: E402
 from wind_lut import angle_ref, smooth_rotations  # noqa: E402
+from wind_physics import WindPhysics  # noqa: E402
 from wind_physics_restcal import WindPhysicsRestCal  # noqa: E402
 
-MODEL = os.path.join(ROOT, "models", "best_rest_calib", "final", "physics_start_restcal.json")
+# start-up zero (default): the session's OWN rest is zero; curve trained with the same convention
+MODEL_ZERO = os.path.join(ROOT, "models", "best", "final", "physics_start.json")
+# --no-zero: angle = tag 9 vs tag 1 minus the rest angle of the 15 Dec zero video
+MODEL_NOZERO = os.path.join(ROOT, "models", "best_rest_calib", "final", "physics_start_restcal.json")
+UNC_PARAMS = os.path.join(ROOT, "models", "uncertainty", "uncertainty_params.json")
 TAG9, TAG1 = 9, 1
 TAG_SIZE_MM = 28.5
 R1_SMOOTH_S = 1.0          # as in training (train_eval.R1_SMOOTH_S)
@@ -172,6 +183,38 @@ class R1Smoother:
         return U @ D @ Vt
 
 
+class Uncertainty:
+    """Per-reading standard uncertainty (models/uncertainty_eval.py):
+        u = sqrt(c0^2 + (|dv/dtheta| * s_zero)^2 + (k * |dv/dtheta| * sd_theta)^2)
+    |dv/dtheta| = slope of the model's curve at the current smoothed angle (an angle-zero
+    error matters most at low speed), sd_theta = spread of the angles in the 0.5 s window.
+    While tag 9 is not seen the held speed gets older: u grows by lost_growth m/s per s.
+    Everything is capped at max_mps."""
+
+    def __init__(self, path, constant=None):
+        self.constant = constant
+        p = json.load(open(path)) if constant is None else {}
+        self.c0, self.s_zero, self.k = p.get("c0", 0.0), p.get("s_zero", 0.0), p.get("k", 0.0)
+        self.growth = p.get("lost_tag_growth_mps_per_s", 2.0)
+        self.max = p.get("max_mps", 5.0)
+
+    def __call__(self, model):
+        """Uncertainty of the current reading from the model's angle window."""
+        if self.constant is not None:
+            return self.constant
+        angles = np.array([a for _, a in model._buf])
+        th = np.radians(np.clip(angles.mean(), -80, 80))
+        v = np.sqrt(max(model.a * np.tan(th) + model.b, 0.25))
+        g = abs(model.a / np.cos(th) ** 2 / (2 * v)) * np.pi / 180      # m/s per degree
+        u = np.sqrt(self.c0 ** 2 + (g * self.s_zero) ** 2 + (self.k * g * angles.std()) ** 2)
+        return float(min(u, self.max))
+
+    def aged(self, u, lost_s):
+        if self.constant is not None:
+            return self.constant
+        return float(min(u + self.growth * max(lost_s, 0.0), self.max))
+
+
 def push_angle(model, t, ang):
     """Add one frame's angle to the model's causal window (as WindPhysics.update does)."""
     model._buf.append((t, ang))
@@ -209,7 +252,7 @@ class Grabber(threading.Thread):
             return self.latest
 
 
-def rest_calibrate(model, t, R9, R1):
+def rest_calibrate(model, t, R9, R1, ref_axis):
     """Zero the model exactly as in training: tag 1 held through misses, back-filled,
     causally smoothed over 1 s; rest frames = those with tag 9 seen."""
     t = np.asarray(t)
@@ -227,17 +270,21 @@ def rest_calibrate(model, t, R9, R1):
     R1f = smooth_rotations(t, R1f, R1_SMOOTH_S)
     ok = np.isfinite(R9[:, 0, 0]) & np.isfinite(R1f[:, 0, 0])
     model.set_rest(R9[ok], R1f[ok])
-    ref = angle_ref(R9[ok], R1f[ok], model.ref_axis)
-    return int(ok.sum()), float(np.std(ref))
+    ref = angle_ref(R9[ok], R1f[ok], ref_axis)
+    return int(ok.sum()), float(np.std(ref)), float(np.mean(ref))
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--port", default="/dev/ttyAMA0", help="serial port, or 'none' for no output")
-    p.add_argument("--model", default=MODEL)
+    p.add_argument("--model", default=None,
+                   help="model JSON (default: models/best/final/physics_start.json with the start-up "
+                        "zero, models/best_rest_calib/final/physics_start_restcal.json with --no-zero)")
     p.add_argument("--uncertainty", type=float, default=None,
-                   help="standard uncertainty sent with every speed, m/s "
-                        "(default: leave-one-run-out RMSE of the model, 2-10 m/s)")
+                   help="send this constant standard uncertainty (m/s) instead of the "
+                        "per-reading one")
+    p.add_argument("--unc-params", default=UNC_PARAMS,
+                   help="per-reading uncertainty parameters (models/uncertainty_eval.py)")
     p.add_argument("--rest-s", type=float, default=2.0, help="tunnel-off zeroing time at the start")
     p.add_argument("--no-zero", action="store_true",
                    help="skip the start-up zero: use tag 9 vs tag 1 minus the rest-video zero "
@@ -255,14 +302,24 @@ def main():
     p.add_argument("--fps", type=float)
     args = p.parse_args()
 
-    model = WindPhysicsRestCal.load(args.model)
-    unc = args.uncertainty
-    if unc is None:
-        scores = model.meta.get("window_scores_loo_mse_2to10", {})
-        mse = scores.get(f"{model.window_s:g}") or scores.get(str(model.window_s))
-        unc = float(np.sqrt(mse)) if mse else 0.47
+    ref_model = WindPhysicsRestCal.load(MODEL_NOZERO)       # tag-1 axis + 15 Dec rest angle
+    if args.no_zero:
+        args.model = args.model or MODEL_NOZERO
+        model = WindPhysicsRestCal.load(args.model)
+    else:
+        args.model = args.model or MODEL_ZERO
+        model = WindPhysics.load(args.model)                # own-session zero, no correction
+        if model.feature != "start":
+            sys.exit("the start-up zero needs a 'start' model")
+    U = Uncertainty(args.unc_params, args.uncertainty)
+    unc = U.max if args.uncertainty is None else args.uncertainty   # before the first reading
     print(f"model {os.path.relpath(args.model, ROOT)}: a={model.a:.3f} b={model.b:.3f} "
-          f"window {model.window_s} s, uncertainty sent {unc:.3f} m/s")
+          f"window {model.window_s} s")
+    if args.uncertainty is None:
+        print(f"uncertainty per reading: c0 {U.c0:.2f} m/s, angle zero {U.s_zero:.1f} deg, "
+              f"jitter k {U.k:.2f}, +{U.growth:g} m/s per s while tag 9 is lost, max {U.max:g} m/s")
+    else:
+        print(f"uncertainty: constant {unc:.3f} m/s")
 
     K_cal, dist, calib_size = cc.load_calibration(args.calib)
     if args.input:
@@ -306,6 +363,7 @@ def main():
     last9 = None
     stat_t, stat_frames, stat_9, stat_sent = time.monotonic(), 0, 0, 0
     nan33 = np.full((3, 3), np.nan)
+    u_now = unc
     if args.no_zero:
         print(f"NO ZERO: angle = tag 9 vs tag 1 - {model.ref_true_deg:.2f} deg (rest video); "
               "keep tag 1 in view. RUNNING")
@@ -330,11 +388,13 @@ def main():
                     rest_R9.append(R9 if R9 is not None else nan33)
                     rest_R1.append(poses.get(TAG1, nan33))
                     if t - rest_t0 >= args.rest_s:
-                        n_ok, sd = rest_calibrate(model, rest_t, rest_R9, rest_R1)
+                        n_ok, sd, ref_rest = rest_calibrate(model, rest_t, rest_R9, rest_R1,
+                                                            ref_model.ref_axis)
                         if n_ok >= 10:
                             zeroed = True
-                            print(f"ZERO SET from {n_ok} frames: correction to true rest "
-                                  f"{model.delta_deg:+.2f} deg (ref sd {sd:.2f} deg)")
+                            print(f"ZERO SET from {n_ok} frames: this session's rest = 0 deg "
+                                  f"(pendulum vs tag 1 {ref_rest:+.2f} deg, sd {sd:.2f}; "
+                                  f"15 Dec zero video {ref_model.ref_true_deg:+.2f})")
                             if sd > STILL_SD_DEG:
                                 print("  WARNING: pendulum was moving while zeroing - restart with it still")
                             print("RUNNING: you can start the tunnel")
@@ -353,7 +413,11 @@ def main():
             if last9 == t:
                 v = model.speed()
                 if np.isfinite(v):
-                    sender.latest = (v, unc)
+                    u_now = U(model)
+                    sender.latest = (v, u_now)
+            elif last9 is not None and np.isfinite(sender.latest[0]):
+                # tag 9 not seen this frame: hold the speed, let its uncertainty grow
+                sender.latest = (sender.latest[0], U.aged(u_now, t - last9))
             if log:
                 speed, u = sender.latest
                 lw.writerow([f"{t:.6f}", frame_no, int(TAG9 in poses), int(TAG1 in poses),
@@ -373,7 +437,8 @@ def main():
                 print(f"t {t:7.1f} s  {stat_frames / dt:5.1f} fps  tag9 {stat_9 / max(stat_frames, 1):4.0%}  "
                       f"skipped {source.skipped}  "
                       f"{f'recorded {grabber.seq} ' if rec else ''}sent {(sender.sent - stat_sent) / dt:5.1f} Hz  "
-                      f"{'run ' if zeroed else 'zero'}  angle {angle:6.2f}  speed {speed:6.3f} m/s{warn}",
+                      f"{'run ' if zeroed else 'zero'}  angle {angle:6.2f}  speed {speed:6.3f} "
+                      f"+/- {sender.latest[1]:.3f} m/s{warn}",
                       flush=True)
                 stat_t, stat_frames, stat_9, stat_sent = now, 0, 0, sender.sent
     except KeyboardInterrupt:
